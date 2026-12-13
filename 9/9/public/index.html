@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Экспорт документов</title>
+  <style>
+    body { font: 16px Arial, sans-serif; max-width: 1050px; margin: 35px auto; padding: 0 18px; color: #202833; }
+    header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+    button, select { padding: 9px 13px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+    th, td { border: 1px solid #d5dbe1; padding: 10px; text-align: left; }
+    th { background: #263746; color: white; }
+    tr:nth-child(even) { background: #f5f7f9; }
+    a { margin-right: 10px; }
+    #message { color: #a33; }
+  </style>
+</head>
+<body>
+  <h1>Панель экспорта заказов</h1>
+  <header>
+    <label for="status">Статус:</label>
+    <select id="status">
+      <option value="">Все</option>
+      <option value="new">Новые</option>
+      <option value="paid">Оплаченные</option>
+      <option value="cancelled">Отменённые</option>
+    </select>
+    <button id="export">Экспорт в Excel (.xlsx)</button>
+  </header>
+  <p id="message"></p>
+  <table>
+    <thead><tr><th>Номер</th><th>Дата</th><th>Клиент</th><th>Статус</th><th>Позиций</th><th>Документы</th></tr></thead>
+    <tbody id="orders"></tbody>
+  </table>
+  <script>
+    const status = document.getElementById('status');
+    const tbody = document.getElementById('orders');
+    const message = document.getElementById('message');
+
+    async function loadOrders() {
+      message.textContent = '';
+      const query = status.value ? `?status=${encodeURIComponent(status.value)}` : '';
+      const response = await fetch(`/api/orders${query}`);
+      const data = await response.json();
+      tbody.innerHTML = '';
+      data.forEach(order => {
+        const tr = document.createElement('tr');
+        const cells = [
+          order.number, order.date, `${order.customer.name} (${order.customer.email})`,
+          order.status, order.items.length
+        ];
+        cells.forEach(value => {
+          const td = document.createElement('td');
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+        const actions = document.createElement('td');
+        const open = document.createElement('a');
+        open.href = `/api/orders/${order.id}/pdf`;
+        open.target = '_blank';
+        open.textContent = 'Открыть PDF';
+        const download = document.createElement('a');
+        download.href = `/api/orders/${order.id}/pdf?download=1`;
+        download.textContent = 'Скачать PDF';
+        actions.append(open, download);
+        tr.appendChild(actions);
+        tbody.appendChild(tr);
+      });
+      if (!data.length) message.textContent = 'Заказы не найдены.';
+    }
+
+    status.addEventListener('change', loadOrders);
+    document.getElementById('export').addEventListener('click', () => {
+      const query = status.value ? `?status=${encodeURIComponent(status.value)}` : '';
+      window.location.href = `/api/orders/export/xlsx${query}`;
+    });
+    loadOrders().catch(error => message.textContent = error.message);
+  </script>
+</body>
+</html>
